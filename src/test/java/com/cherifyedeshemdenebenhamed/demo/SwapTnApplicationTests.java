@@ -55,6 +55,19 @@ class SwapTnApplicationTests {
 
     @Test
     void marketplaceWorksWithRealDatabaseAndForeignKeys() throws Exception {
+        for (String origin : java.util.List.of("http://localhost:5173", "http://127.0.0.1:5173")) {
+            mvc.perform(options("/auth/login").header("Origin", origin)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "content-type"))
+                    .andExpect(status().isOk()).andExpect(header().string("Access-Control-Allow-Origin", origin));
+            mvc.perform(post("/auth/login").header("Origin", origin).contentType("application/json")
+                            .content("{\"email\":\"missing@example.com\",\"password\":\"wrong\"}"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.error").value("Invalid email or password."));
+        }
+        mvc.perform(options("/auth/login").header("Origin", "https://untrusted.example")
+                        .header("Access-Control-Request-Method", "POST"))
+                .andExpect(status().isForbidden());
         mvc.perform(get("/api/listings")).andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
         postJson("/api/contact", "{\"name\":\"Visitor\",\"email\":\"visitor@example.com\",\"subject\":\"Question\",\"message\":\"Hello support\"}", null, 201);
         long sellerId = signup("seller@example.com").get("id").asLong();
@@ -69,6 +82,20 @@ class SwapTnApplicationTests {
         JsonNode listing = json.readTree(mvc.perform(multipart("/api/listings").file(listingPart).file(image)
                 .header("Authorization", "Bearer " + seller)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString());
         long listingId = listing.get("id").asLong();
+        mvc.perform(get("/api/listings/search").param("title", "JACKET"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(listingId));
+        mvc.perform(get("/api/listings/filter").param("title", "JACKET").param("category", "women")
+                        .param("minPrice", "20").param("maxPrice", "30"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1));
+        mvc.perform(get("/api/listings/filter").param("minPrice", "30"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.content").isEmpty());
+        mvc.perform(get("/api/listings/filter").param("minPrice", "30").param("maxPrice", "20"))
+                .andExpect(status().isBadRequest());
+        mvc.perform(get("/api/listings/statistics/categories"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].category").value("Women"))
+                .andExpect(jsonPath("$[0].listingCount").value(1))
+                .andExpect(jsonPath("$[0].averagePrice").value(25.0));
+
         assertThat(listing.at("/owner/id").asLong()).isEqualTo(sellerId);
         mvc.perform(get(listing.get("imageUrl").asText())).andExpect(status().isOk());
         mvc.perform(put("/api/listings/" + listingId).contentType("application/json").content(listingBody).header("Authorization", "Bearer " + outsider)).andExpect(status().isForbidden());

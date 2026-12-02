@@ -12,7 +12,6 @@ import com.cherifyedeshemdenebenhamed.demo.model.Conversation;
 import com.cherifyedeshemdenebenhamed.demo.model.Listing;
 import com.cherifyedeshemdenebenhamed.demo.model.Message;
 import com.cherifyedeshemdenebenhamed.demo.model.ReportType;
-import com.cherifyedeshemdenebenhamed.demo.model.Review;
 import com.cherifyedeshemdenebenhamed.demo.model.User;
 import com.cherifyedeshemdenebenhamed.demo.repository.ConversationRepository;
 import com.cherifyedeshemdenebenhamed.demo.repository.ListingRepository;
@@ -156,16 +155,7 @@ public class UserService {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new NotFoundException("User not found with id: " + userId));
 
-        List<Review> reviews = reviewRepository.findByReviewedUser_Id(userId);
-        if (reviews.isEmpty()) {
-            user.setRating(0.0);
-        } else {
-            double sum = 0;
-            for (Review review : reviews) {
-                sum += review.getRating();
-            }
-            user.setRating(sum / reviews.size());
-        }
+        user.setRating(reviewRepository.averageRatingByUserId(userId));
         userRepository.save(user);
     }
 

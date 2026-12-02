@@ -70,6 +70,27 @@ public class ListingController {
         }
     }
 
+    @GetMapping("/filter")
+    public Page<Listing> searchByCriteria(
+            @RequestParam(required = false) String title,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String location,
+            @RequestParam(required = false) Double minPrice,
+            @RequestParam(required = false) Double maxPrice,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "12") int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new BadRequestException("page must be >= 0 and size between 1 and 100");
+        }
+        return listingService.searchByCriteria(title, category, location, minPrice, maxPrice,
+                PageRequest.of(page, size, Sort.by("createdAt").descending().and(Sort.by("id").descending())));
+    }
+
+    @GetMapping("/statistics/categories")
+    public List<com.cherifyedeshemdenebenhamed.demo.repository.ListingRepository.CategoryStatistics> getCategoryStatistics() {
+        return listingService.getCategoryStatistics();
+    }
+
     @GetMapping("/{id}")
     public ResponseEntity<Listing> getListingById(@PathVariable Long id) {
         if (id == null || id <= 0) {

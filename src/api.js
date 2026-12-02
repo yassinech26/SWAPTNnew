@@ -49,15 +49,34 @@ async function request(url, options = {}) {
   console.log(`[API] ${options.method || 'GET'} ${url} -> ${res.status}`);
 
   if (!res.ok) {
-    let errorMsg = `Error ${res.status}`;
-    try {
-      const body = await res.json();
-      errorMsg = body.message || body.error || JSON.stringify(body);
-    } catch {
-      try { errorMsg = await res.text(); } catch { /* Keep the HTTP status if the response body cannot be read. */ }
+    const fallbackMessages = {
+      400: 'Veuillez vérifier les informations saisies.',
+      401: 'Votre session a expiré. Veuillez vous reconnecter.',
+      403: 'Vous ne disposez pas des autorisations nécessaires pour cette action.',
+      404: 'La ressource demandée est introuvable.',
+      429: 'Trop de tentatives. Veuillez réessayer dans quelques instants.',
+    };
+    let errorMsg = fallbackMessages[res.status] || 'Le serveur rencontre un problème. Veuillez réessayer plus tard.';
+    const text = await res.text();
+    if (text.trim() === 'Invalid CORS request') {
+      errorMsg = 'Cette adresse du site n’est pas autorisée par le serveur. Ouvrez le site via localhost ou contactez l’administrateur.';
+    } else if (text.trim()) {
+      try {
+        const body = JSON.parse(text);
+        if (typeof body.message === 'string' && body.message.trim()) errorMsg = body.message;
+        else if (typeof body.error === 'string' && body.error.trim()
+          && !['Forbidden', 'Unauthorized', 'Not Found', 'Bad Request', 'Internal Server Error'].includes(body.error)) {
+          errorMsg = body.error;
+        }
+      } catch {
+        // Plain text errors can be useful; do not display HTML error pages.
+        if (!text.includes('<') && text.length < 500) errorMsg = text.trim();
+      }
     }
     console.error(`[REQUEST] Failed: ${res.status} - ${errorMsg}`);
-    throw new Error(errorMsg);
+    const error = new Error(errorMsg);
+    error.status = res.status;
+    throw error;
   }
 
   // Some endpoints return empty body (204, etc.)

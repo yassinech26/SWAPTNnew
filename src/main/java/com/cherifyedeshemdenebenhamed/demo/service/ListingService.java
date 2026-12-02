@@ -3,7 +3,7 @@ package com.cherifyedeshemdenebenhamed.demo.service;
 import com.cherifyedeshemdenebenhamed.demo.model.Conversation;
 import com.cherifyedeshemdenebenhamed.demo.model.Message;
 import com.cherifyedeshemdenebenhamed.demo.model.ReportType;
-import com.cherifyedeshemdenebenhamed.demo.model.Review;
+import com.cherifyedeshemdenebenhamed.demo.exception.BadRequestException;
 import com.cherifyedeshemdenebenhamed.demo.repository.ConversationRepository;
 import com.cherifyedeshemdenebenhamed.demo.repository.MessageRepository;
 import com.cherifyedeshemdenebenhamed.demo.repository.ReportRepository;
@@ -76,13 +76,33 @@ public class ListingService {
         listingRepository.delete(listing);
         reviewRepository.flush();
         var owner = listing.getOwner();
-        var remaining = reviewRepository.findByReviewedUser_Id(owner.getId());
-        owner.setRating(remaining.stream().mapToInt(Review::getRating).average().orElse(0.0));
+        owner.setRating(reviewRepository.averageRatingByUserId(owner.getId()));
         userRepository.save(owner);
     }
 
     public List<Listing> searchByTitle(String title) {
-        return listingRepository.findByStatusAndTitleContaining(ListingStatus.ACTIVE, title);
+        return listingRepository.findByStatusAndTitleContainingIgnoreCaseOrderByCreatedAtDesc(ListingStatus.ACTIVE, title.trim());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<Listing> searchByCriteria(String title, String category, String location,
+            Double minPrice, Double maxPrice, Pageable pageable) {
+        if ((minPrice != null && (!Double.isFinite(minPrice) || minPrice < 0))
+                || (maxPrice != null && (!Double.isFinite(maxPrice) || maxPrice < 0))
+                || (minPrice != null && maxPrice != null && minPrice > maxPrice)) {
+            throw new BadRequestException("Invalid price range");
+        }
+        return listingRepository.searchByCriteria(ListingStatus.ACTIVE, normalize(title),
+                normalize(category), normalize(location), minPrice, maxPrice, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<ListingRepository.CategoryStatistics> getCategoryStatistics() {
+        return listingRepository.getCategoryStatistics(ListingStatus.ACTIVE);
+    }
+
+    private String normalize(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     public List<Listing> filterByCategory(String category) {

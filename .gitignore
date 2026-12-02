@@ -43,3 +43,25 @@ uploads/
 
 node_modules/
 dist/
+
+### Local AI tooling and work reports ###
+.codex/
+.agents/
+.claude/
+AGENTS.md
+CLAUDE.md
+/IMPLEMENTATION_SUMMARY.md
+/FIXES_AND_FEATURES.md
+/COMPATIBILITY_AUDIT.md
+/INTEGRATION_GUIDE.md
+/BACKEND_ERROR_MESSAGES_GUIDE.md
+/ERROR_MESSAGE_FLOW.md
+
+### Local diagnostic artifacts ###
+/build.log
+/compile-output.txt
+/startup_ascii*.txt
+/startup_error.txt
+/status.txt
+/tash list
+/test
